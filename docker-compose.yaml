@@ -1,0 +1,56 @@
+
+services:
+  cv-worker:
+    # ... (build, deploy, environment, volumes, network_mode remain the same) ...
+
+    # 1. Keep Container Running (Equivalent to -it)
+    stdin_open: true  # Keep STDIN open (-i)
+    tty: true         # Allocate a pseudo-TTY (-t)
+
+  
+    # 1. Image/Build Configuration
+    # Use 'build' if you are building the image locally from the Dockerfile 
+    # you were provided (tagged 'cv-gstreamer-base').
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ${BUILD_TARGET:-cv-gstreamer-base} # Use a default target if needed
+    image: cv-gstreamer-base:latest # Optional: Specify the final image name
+
+    # 2. NVIDIA GPU Support
+    # This configuration is the modern way to request GPU resources.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all          # Equivalent to the --gpus all flag
+              capabilities: [gpu, utility, video] # Request all necessary capabilities
+
+    # 3. Environment Variables
+    environment:
+      # Optional: Set the display variable if you need to show an OpenCV GUI window
+      # NOTE: Requires an X server running on your Linux host.
+      - DISPLAY=${DISPLAY} 
+      # Set GStreamer environment variables for debugging/config
+      - GST_DEBUG=2 
+      - OPENCV_FFMPEG_CAPTURE_OPTIONS=rtsp_transport;tcp # Good practice for stable RTSP streams
+
+    # 4. Device and Volume Mounts
+    volumes:
+      # Mount your local project code/config into the container
+      - ./:/app 
+      # Mount the X server socket for GUI display (if DISPLAY is set above)
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw 
+
+    # 5. Webcam Access
+    # Map a physical webcam device from the host into the container.
+    # IMPORTANT: You may need to change /dev/video0 to match your webcam device name.
+    devices:
+      - /dev/video0:/dev/video0 # Local USB Webcam (change 0 to 1, 2, etc. if needed)
+
+    # 6. Network Configuration
+    # 'host' network mode is the easiest way to access local hardware and network streams (RTSP/HTTP cams)
+    # as it allows the container to use the host's network stack directly.
+    network_mode: "host" 
+    
